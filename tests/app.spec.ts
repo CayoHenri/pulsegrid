@@ -58,7 +58,16 @@ describe("HTTP API", () => {
         Record<string, { responses: Record<string, unknown>; parameters?: unknown[] }>
       >;
     }>();
-    expect(document.paths["/devices"].get.responses).toHaveProperty("200");
+    expect(document.paths["/devices"].get.responses).toMatchObject({
+      200: expect.any(Object),
+      400: expect.any(Object),
+    });
+    expect(document.paths["/devices"].get.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "limit", in: "query", schema: expect.objectContaining({ maximum: 100 }) }),
+        expect.objectContaining({ name: "cursor", in: "query" }),
+      ]),
+    );
     expect(document.paths["/devices/{id}"].get.responses).toHaveProperty("404");
     expect(document.paths["/measurements/{id}"].get.responses).toMatchObject({
       200: expect.any(Object),
@@ -112,9 +121,71 @@ describe("HTTP API", () => {
       .inject({ method: "GET", url: `/devices/${device.id}` });
 
     expect(list.statusCode).toBe(200);
-    expect(list.json()).toHaveLength(1);
+    expect(list.json()).toMatchObject({
+      items: [expect.objectContaining({ id: device.id })],
+      nextCursor: null,
+      hasMore: false,
+    });
     expect(found.statusCode).toBe(200);
     expect(found.json()).toMatchObject({ id: device.id, name: "Sensor 01" });
+  });
+
+  it("paginates the device list with the generic cursor page contract", async () => {
+    const app = createApp();
+    for (const name of ["Sensor A", "Sensor B", "Sensor C"]) {
+      const created = await app.getServer().inject({
+        method: "POST",
+        url: "/devices",
+        payload: { name, type: "TEMPERATURE", location: "Lab" },
+      });
+      expect(created.statusCode).toBe(201);
+    }
+
+    const firstPage = await app.getServer().inject({
+      method: "GET",
+      url: "/devices?limit=2",
+    });
+    const firstPageBody = firstPage.json<{
+      items: { id: string }[];
+      nextCursor: string | null;
+      hasMore: boolean;
+    }>();
+    const secondPage = await app.getServer().inject({
+      method: "GET",
+      url: `/devices?limit=2&cursor=${firstPageBody.nextCursor}`,
+    });
+
+    expect(firstPage.statusCode).toBe(200);
+    expect(firstPageBody.items).toHaveLength(2);
+    expect(firstPageBody.hasMore).toBe(true);
+    expect(firstPageBody.nextCursor).toBeTruthy();
+    expect(secondPage.statusCode).toBe(200);
+    expect(secondPage.json()).toMatchObject({
+      items: [expect.any(Object)],
+      nextCursor: null,
+      hasMore: false,
+    });
+    expect(
+      new Set([
+        ...firstPageBody.items.map((item) => item.id),
+        ...secondPage.json<{ items: { id: string }[] }>().items.map((item) => item.id),
+      ]).size,
+    ).toBe(3);
+  });
+
+  it("rejects invalid device pagination parameters", async () => {
+    const app = createApp();
+    const invalidLimit = await app.getServer().inject({
+      method: "GET",
+      url: "/devices?limit=101",
+    });
+    const invalidCursor = await app.getServer().inject({
+      method: "GET",
+      url: "/devices?cursor=invalid",
+    });
+
+    expect(invalidLimit.statusCode).toBe(400);
+    expect(invalidCursor.statusCode).toBe(400);
   });
 
   it("returns 400 for invalid registration payloads", async () => {

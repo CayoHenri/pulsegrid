@@ -2,6 +2,7 @@ import { Device } from "../../../../domain/entities/device/device.js";
 import type { DeviceRepository } from "../../../../domain/repositories/device-repository.js";
 import { db } from "../../../../../prisma/db.js";
 import { PrismaDeviceMapper } from "../mappers/prisma-device-mapper.js";
+import type { FindDevicesOptions } from "../../../../domain/repositories/device-repository.js";
 
 export class PrismaDeviceRepository implements DeviceRepository {
   
@@ -15,11 +16,17 @@ export class PrismaDeviceRepository implements DeviceRepository {
     return raw ? PrismaDeviceMapper.toDomain(raw) : null;
   }
 
-  public async findAll(): Promise<Device[]> {
-    const rawDevices = await db.orm.public.Device.orderBy([
+  public async findAll(options: FindDevicesOptions): Promise<Device[]> {
+    const orderedQuery = db.orm.public.Device.orderBy([
       (device) => device.createdAt.desc(),
       (device) => device.id.desc(),
-    ]).all();
+    ]);
+    const rawDevices = options.cursor
+      ? await orderedQuery
+          .cursor(options.cursor)
+          .limit(options.limit)
+          .all()
+      : await orderedQuery.limit(options.limit).all();
 
     return rawDevices.map(PrismaDeviceMapper.toDomain);
   }

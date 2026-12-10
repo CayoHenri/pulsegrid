@@ -63,6 +63,10 @@ npm start
 
 Com a API em execução, abra `http://localhost:3000/docs` para explorar e testar as rotas pela interface Swagger UI. O documento OpenAPI em JSON fica disponível em `http://localhost:3000/docs/json`.
 
+### Listar dispositivos
+
+`GET /devices` usa paginação por cursor: `limit` é opcional (padrão `20`, máximo `100`) e `cursor` recebe o `nextCursor` da página anterior. Os dispositivos são ordenados por `createdAt DESC` e, em caso de empate, `id DESC`. A resposta usa `items`, `nextCursor` e `hasMore`.
+
 ### Listar medições
 
 `GET /devices/:deviceId/measurements` usa paginação por cursor. `limit` é opcional (padrão `20`, máximo `100`); `from` e `to` são datas ISO 8601 inclusivas sobre `recordedAt`; `cursor` é o `nextCursor` opaco devolvido na página anterior. Os resultados são ordenados por `recordedAt DESC` e, em caso de empate, `id DESC`.

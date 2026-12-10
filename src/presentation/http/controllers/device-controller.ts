@@ -3,6 +3,7 @@ import type { RegisterDeviceInput } from "../../../application/use-cases/registe
 import { ListDevicesUseCase } from "../../../application/use-cases/list-devices/list-devices-use-case.js";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { GetDeviceByIdUseCase } from "../../../application/use-cases/get-device-by-id/get-device-by-id-use-case.js";
+import type { ListDevicesInput } from "../../../application/use-cases/list-devices/list-devices-input.js";
 
 export class DeviceController {
   constructor(
@@ -19,8 +20,11 @@ export class DeviceController {
     await reply.status(201).send(result);
   }
 
-  public async list(reply: FastifyReply): Promise<void> {
-    const result = await this.listDevicesUseCase.execute();
+  public async list(
+    request: FastifyRequest<{ Querystring: ListDevicesInput }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    const result = await this.listDevicesUseCase.execute(request.query);
     await reply.status(200).send(result);
   }
 

@@ -23,8 +23,10 @@ export class DeviceRoutes implements Routes {
       },
     );
 
-    this.server.get("/devices", { schema: listDevicesSchema }, async (_request, reply) => {
-      await this.controller.list(reply);
+    this.server.get<{
+      Querystring: { limit?: number; cursor?: string };
+    }>("/devices", { schema: listDevicesSchema }, async (request, reply) => {
+      await this.controller.list(request, reply);
     });
 
     this.server.get<{ Params: { id: string } }>(

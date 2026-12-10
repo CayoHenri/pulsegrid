@@ -25,12 +25,11 @@ describe("RegisterDeviceUseCase", () => {
     expect(result.location).toBe("Estufa A");
     expect(result.status).toBe("ACTIVE");
 
-    const devices = await repository.findAll();
-
-    expect(devices).toHaveLength(1);
+    const device = await repository.findById(result.id);
+    expect(device).not.toBeNull();
     expect(result).toEqual({
-      id: devices[0].id, name: devices[0].name, type: devices[0].type,
-      location: devices[0].location, status: devices[0].status, createdAt: devices[0].createdAt,
+      id: device!.id, name: device!.name, type: device!.type,
+      location: device!.location, status: device!.status, createdAt: device!.createdAt,
     });
     expect(result.createdAt).toBeInstanceOf(Date);
   });
